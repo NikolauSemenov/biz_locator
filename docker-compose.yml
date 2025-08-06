@@ -1,0 +1,48 @@
+services:
+  app:
+    build: .
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./src:/app/src
+      - ./migrations:/app/migrations
+      - ./alembic.ini:/app/alembic.ini
+      - ./pyproject.toml:/app/pyproject.toml
+      - ./poetry.lock:/app/poetry.lock
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    command: ["poetry", "run", "python", "src/main.py"]
+    ports:
+      - "8000:8000"
+
+  populate:
+    build: .
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./src:/app/src
+      - ./pyproject.toml:/app/pyproject.toml
+      - ./poetry.lock:/app/poetry.lock
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    command: ["poetry", "run", "python", "src/scripts/database.py"]
+
+  postgresql:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=orgdb
+      - POSTGRES_PASSWORD=orgpass
+      - POSTGRES_USER=orguser
+    ports:
+      - "14000:5432"
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
